@@ -11,13 +11,14 @@ from PIL import Image
 from .. import draw
 from ..act.quartz import DryRunBackend
 from ..act.executor import Executor, ExecResult
-from ..brain.loop import STOPPED_BEFORE_SEND, Brain
+from ..brain.loop import NO_ACKNOWLEDGEMENT, STOPPED_BEFORE_SEND, Brain
 from ..clock import ActionTiming
 from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Command, describe_command, parse_line
 from ..elements import _clean_text
 from ..platforms import resolve_platform
 from ..act.events import sync_held
 from ..act.keys import normalize_key
+from ..redact import redact
 from ..safety.gate import MODIFIER_KEYS, SafetyGate, _unside
 from ..tasks.routines import Recording
 
@@ -329,8 +330,14 @@ class WireSink(Executor):
             return ExecResult(cmd, error=s.held_message())
         s.sent_cmd_id = s.cmd_id
         reply = await s.request(s.cmd_id, "computer.commands", 30, cmds=[item])
-        if not reply or reply.get("ok") is not True:
-            return ExecResult(cmd, error=(reply or {}).get("error") or "no acknowledgement")
+        if reply is None:
+            # Sent, and the app never answered: it may have run. The planner is
+            # told that, not "it failed", so it checks the screen instead of
+            # repeating a click that already happened.
+            return ExecResult(cmd, error=NO_ACKNOWLEDGEMENT)
+        if not isinstance(reply, dict) or reply.get("ok") is not True:
+            error = reply.get("error") if isinstance(reply, dict) else None
+            return ExecResult(cmd, error=error or "refused by the app")
         if cmd.verb in MUTATING:
             acked = s.clock.now()
             s.acted.append((acked, cmd.verb, cmd.raw))
@@ -395,6 +402,35 @@ def recoverable(error, mode):
     if not isinstance(error, str) or mode not in ("background", "dry-run"):
         return None
     return RECOVERY_HINTS.get(error.split(":")[0].strip())
+
+
+def stop_reason(cmd: Command, extra: dict) -> str:
+    """Plain-words reason a refused or failed line stopped the task.
+
+    Names only `cmd.verb` and the sanitized gate reason or client error:
+    never `cmd.raw`, which can hold typed text or secrets.
+    """
+    verb = cmd.verb
+    error = extra.get("error")
+    verdict = extra.get("verdict")
+    reason = extra.get("reason") or ""
+    if isinstance(error, str) and error.startswith("denied:"):
+        reason = reason or error.removeprefix("denied:").strip()
+        error = None
+    if verdict == "deny" or reason:
+        clean = " ".join(redact(str(reason)).split())
+        if clean.endswith("(not confirmed)"):
+            why = clean.removesuffix("(not confirmed)").strip()
+            if why:
+                return f"{verb} was not confirmed (timed out or declined: {why})"
+            return f"{verb} was not confirmed (timed out or declined)"
+        if clean:
+            return f"{verb} denied by safety gate: {clean}"
+        return f"{verb} denied by safety gate"
+    if isinstance(error, str) and error.strip():
+        clean = " ".join(redact(error).split())
+        return f"{verb} failed: {clean}"
+    return "command failed or denied"
 
 
 def client_to_session(at, frame):
@@ -565,7 +601,7 @@ class SessionBrain(Brain):
                 self._recoveries += 1
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             else:
-                self.killswitch.trigger("command failed or denied")
+                self.killswitch.trigger(stop_reason(cmd, timing.extra))
         elif cmd.verb == "note":
             await s.publish_tasks()
         elif cmd.verb in MUTATING:

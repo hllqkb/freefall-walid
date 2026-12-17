@@ -222,7 +222,8 @@ def failure_message(result) -> str:
         # text the model typed: never echoed to the overlay, History or log.
         text = "Stopped: the same actions kept repeating without progress"
     elif result.status == "stopped":
-        text = "Task stopped" + (f": {result.summary}" if result.summary and result.summary != "stopped" else "")
+        summary = " ".join(redact(result.summary or "").split())
+        text = "Task stopped" + (f": {summary}" if summary and summary != "stopped" else "")
     else:
         text = "Task ended without verification" + (f": {reason}" if reason else "")
     return text[:300]
@@ -1674,6 +1675,13 @@ class Session:
             await self.publish_tasks()
 
     async def close(self):
+        # A client that is gone will never answer. Anything still waiting on it
+        # (a command's acknowledgement, an element query, a confirmation) ends
+        # now instead of sitting out its timeout: 30 s for a command, and the
+        # run would then report an outcome it could have had at once.
+        for future in list(self.pending.values()):
+            if not future.done():
+                future.set_result(None)
         async with AsyncExitStack() as cleanup:
             if self.telemetry:
                 cleanup.callback(self.telemetry.close)
