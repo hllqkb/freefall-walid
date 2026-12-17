@@ -21,6 +21,7 @@ public struct ExecOutcome: Sendable {
     /// For the user only (client log, pill), never sent to the brain: may
     /// name other apps, e.g. "Blocked by Slack".
     public var localNote: String?
+    var blockerName: String?
     /// `point #N`: the element's frame now (global points), for the overlay.
     /// Local only, never sent.
     public var area: CGRect?
@@ -306,6 +307,7 @@ public final class Executor {
                     let msg = Self.offTarget(app: targetApp ?? "the target app", blocker: off.blocker)
                     var out = ExecOutcome(ok: false, error: msg.error, via: "none", planned: planned, cursor: cursor)
                     out.localNote = msg.localNote
+                    out.blockerName = off.blocker?.owner
                     return out
                 }
             }

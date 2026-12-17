@@ -77,18 +77,18 @@ func spoken(_ step: OnboardingStep, _ state: AppState) async -> [OBAccessibility
 
 /// What each screen must give VoiceOver, controls and text.
 let expectedLabels: [OnboardingStep: [String]] = [
-    .agent: ["Step 1 of 3: Agent", "Pick your agent", "Signed in on this Mac", "Use ChatGPT", "Check again",
-             "Configure manually", "Just looking? Use the Demo model", "Skip", "Continue"],
-    .share: ["Step 1 of 3: Agent, what is sent", "What is sent, and to whom", "Freefall sends your screen",
-             "Share: Whole screen", "Share: Private mode: one app", "Back", "I understand"],
-    .permissions: ["Step 2 of 3: Permissions", "Let Freefall see, hear and act", "Accessibility: ", "Screen Recording: ",
-                   "Microphone: ", "Back", "Continue"],
-    .voice: ["Step 3 of 3: Voice", "Talk to it", "to talk, in any app", "Speech to text", "Download Parakeet v3",
-             "Cloud speech to text", "Also speak replies", "Reply voice: On this Mac", "Reply voice: OpenAI",
-             "Play a test reply", "Skip", "Continue"],
-    .practice: ["Practice, optional", "Try it safely", "Show me", "Practice: ", "on your screen", "Mode: Background",
-                "Mode: Guide", "Press Escape twice to stop everything", "asks first", "to open Freefall from any app",
-                "Open Freefall at login", "Remember my recent tasks", "Back", "Done"],
+    .agent: ["第 1 步，共 3 步：智能助手", "选择智能助手", "本机已登录", "使用 ChatGPT", "重新检查",
+             "手动配置", "先看看？试用演示模型", "跳过", "继续"],
+    .share: ["第 1 步，共 3 步：智能助手，了解要发送的数据", "哪些数据会发给谁", "Freefall 运行时会将屏幕",
+             "共享范围：整个屏幕", "共享范围：隐私模式：单个 App", "返回", "我已了解"],
+    .permissions: ["第 2 步，共 3 步：权限", "允许 Freefall 查看屏幕、听取语音和执行操作", "辅助功能：", "屏幕录制：",
+                   "麦克风：", "返回", "继续"],
+    .voice: ["第 3 步，共 3 步：语音", "和 Freefall 说话", "即可说话", "语音转文字", "下载 Parakeet v3",
+             "云端语音识别", "同时朗读回答", "朗读声音：在这台 Mac 上", "朗读声音：OpenAI",
+             "试听回答", "跳过", "继续"],
+    .practice: ["三个步骤均已完成。你也可以继续练习。", "试一试", "看演示", "练习：", "在自己的屏幕上", "模式：后台",
+                "模式：指引", "连按两次 Escape 即可停止所有操作", "会先询问你", "可在任意 App 中打开 Freefall",
+                "登录时打开 Freefall", "记住我最近的任务", "返回", "完成"],
 ]
 
 @MainActor
@@ -112,7 +112,7 @@ let expectedLabels: [OnboardingStep: [String]] = [
 @Test func skipIsNeverOfferedOnTheDisclosureOrPermissions() async {
     let state = onboardingState()
     for step in OnboardingStep.allCases {
-        let offersSkip = await spoken(step, state).contains { $0.control && $0.label == "Skip" }
+        let offersSkip = await spoken(step, state).contains { $0.control && $0.label == "跳过" }
         #expect(offersSkip == OnboardingFlow.walked(to: step).canSkip, "\(step.name)")
         if step == .share || step == .permissions { #expect(!offersSkip, "\(step.name) offers Skip") }
     }
@@ -129,18 +129,18 @@ let expectedLabels: [OnboardingStep: [String]] = [
 @Test func theAgentPageOffersSignedInAccountsBeforeManualSetup() async {
     let state = onboardingState()
     var labels = await spoken(.agent, state).map(\.label)
-    #expect(labels.contains("Use ChatGPT") && labels.contains("Configure manually"))
+    #expect(labels.contains("使用 ChatGPT") && labels.contains("手动配置"))
     // Folded while an account is signed in and no key is saved: no key field yet.
-    #expect(!labels.contains("OpenAI API key"))
+    #expect(!labels.contains("OpenAI API 密钥"))
     // Nothing signed in: the manual setup is open, with the checked key field.
     state.agentAccounts = [.codex: .signedOut, .claude: .missing, .antigravity: .timedOut]
     labels = await spoken(.agent, state).map(\.label)
-    #expect(!labels.contains("Use ChatGPT"))
-    #expect(labels.contains("No signed-in agent found on this Mac. Set one up below."))
-    #expect(labels.contains("OpenAI API key") && labels.contains("Check and save key"))
+    #expect(!labels.contains("使用 ChatGPT"))
+    #expect(labels.contains("没有找到已登录的智能助手。可在下方设置。"))
+    #expect(labels.contains("OpenAI API 密钥") && labels.contains("验证并存储密钥"))
     // A Claude sign-in leads to an Anthropic key, never to the Claude plan.
     state.agentAccounts = [.codex: .missing, .claude: .signedIn, .antigravity: .missing]
     labels = await spoken(.agent, state).map(\.label)
-    #expect(labels.contains("Add Anthropic key"))
-    #expect(!labels.contains { $0.hasPrefix("Use Claude") })
+    #expect(labels.contains("添加 Anthropic 密钥"))
+    #expect(!labels.contains { $0.hasPrefix("使用 Claude") })
 }

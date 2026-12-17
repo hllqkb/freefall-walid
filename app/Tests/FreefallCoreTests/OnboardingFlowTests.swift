@@ -19,10 +19,10 @@ private func apply(_ f: inout OnboardingFlow, _ m: Move, _ facts: OnboardingFlow
 @Test func threeStepsThenAnOptionalPractice() {
     #expect(OnboardingStep.allCases == [.agent, .share, .permissions, .voice, .practice])
     #expect(OnboardingStep.allCases.filter(\.isGate) == [.share, .permissions])
-    #expect(OnboardingTab.allCases.map(\.name) == ["Agent", "Permissions", "Voice"])
+    #expect(OnboardingTab.allCases.map(\.name) == ["智能助手", "权限", "语音"])
     #expect(OnboardingStep.allCases.map(\.tab) == [.agent, .agent, .permissions, .voice, nil])
-    #expect(OnboardingFlow(step: .share).position == "Step 1 of 3")
-    #expect(OnboardingFlow(step: .voice).position == "Step 3 of 3")
+    #expect(OnboardingFlow(step: .share).position == "第 1 步，共 3 步")
+    #expect(OnboardingFlow(step: .voice).position == "第 3 步，共 3 步")
     for s in OnboardingStep.allCases { #expect(OnboardingStep(key: s.key) == s) }
     #expect(OnboardingStep(key: "welcome") == nil)
 }

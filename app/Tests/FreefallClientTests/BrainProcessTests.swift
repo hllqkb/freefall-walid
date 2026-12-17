@@ -99,7 +99,7 @@ import Testing
             Issue.record("expected a failure")
             return
         }
-        #expect(why.contains("brain.log") || why.hasPrefix("The brain stopped"))
+        #expect(why.contains("brain.log") || why.hasPrefix("大脑进程已停止"))
         #expect(!b.running)
     }
 

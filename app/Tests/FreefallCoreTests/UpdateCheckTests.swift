@@ -63,7 +63,7 @@ import Testing
     @Test func sessionActiveMeansInstallWaits() {
         #expect(UpdateCheck.installGate(taskRunning: true) == .waitForTask(UpdateCheck.stopTaskFirst))
         #expect(UpdateCheck.installGate(taskRunning: false) == .ready)
-        #expect(UpdateCheck.stopTaskFirst.hasPrefix("Stop the current task first"))
+        #expect(UpdateCheck.stopTaskFirst.hasPrefix("请先停止当前任务"))
     }
 
     // MARK: parsing
@@ -81,14 +81,14 @@ import Testing
 
     @Test func parsesOtherStatuses() {
         let up = Data(#"{"status":"up_to_date","message":"Freefall is up to date."}"#.utf8)
-        #expect(UpdateCheck.parse(up, current: "0.2.0") == .upToDate("Freefall is up to date."))
+        #expect(UpdateCheck.parse(up, current: "0.2.0") == .upToDate("Freefall 已是最新版本。"))
         let err = Data(#"{"status":"error","error":"The update is not signed by Freefall's update key, so it was refused."}"#.utf8)
         #expect(UpdateCheck.parse(err, current: "0.2.0")
             == .failed("The update is not signed by Freefall's update key, so it was refused.", releases: nil))
         let nokey = Data(#"{"status":"no_key","message":"m","releases_url":"https://github.com/o/freefall/releases"}"#.utf8)
-        #expect(UpdateCheck.parse(nokey, current: "0.2.0") == .noKey("m", releasesURL: URL(string: "https://github.com/o/freefall/releases")))
+        #expect(UpdateCheck.parse(nokey, current: "0.2.0") == .noKey("此版本缺少更新验证密钥，请从发布页面下载新版本。", releasesURL: URL(string: "https://github.com/o/freefall/releases")))
         let nobuild = Data(#"{"status":"no_build","message":"none"}"#.utf8)
-        #expect(UpdateCheck.parse(nobuild, current: "0.2.0") == .noBuild("none"))
+        #expect(UpdateCheck.parse(nobuild, current: "0.2.0") == .noBuild("Freefall 没有适用于这台 Mac 的版本。"))
     }
 
     @Test func parseFailuresArePlain() {
@@ -111,7 +111,7 @@ import Testing
             guard case .failed(let why, _) = UpdateCheck.parse(Self.json("available", version: v), current: "0.2.0") else {
                 Issue.record("expected refusal for \(v)"); continue
             }
-            #expect(why.contains("not be newer"))
+            #expect(why.contains("不高于当前版本"))
         }
     }
 

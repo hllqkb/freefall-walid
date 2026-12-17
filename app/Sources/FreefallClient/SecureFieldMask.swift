@@ -53,12 +53,12 @@ public final class SecureFieldMask: @unchecked Sendable {
         /// What the overlay says: "a password field" only when one is focused.
         public var overlayText: String {
             switch self {
-            case .noAccess: return "Allow Accessibility to share the screen"
-            case .noBounds: return "Screen paused: a password field is focused"
-            case .focusedUnknown: return "Freefall can't check the focused field for a password. Click into the app to continue."
-            case .webFieldUnknown: return "Freefall can't check this page for password fields. Click into the page to continue."
-            case .webPageTooLarge: return "This page is too large to check for password fields. Click into a field to continue."
-            case .webPageHidden: return "Freefall can't see this page's content, so it can't check it for password fields."
+            case .noAccess: return "请允许辅助功能以共享屏幕"
+            case .noBounds: return "屏幕共享已暂停：当前选中了密码框"
+            case .focusedUnknown: return "无法检查当前输入框是否为密码框。请点按 App 以继续。"
+            case .webFieldUnknown: return "无法检查此页面是否含有密码框。请点按页面以继续。"
+            case .webPageTooLarge: return "页面过大，无法检查所有密码框。请点按输入框以继续。"
+            case .webPageHidden: return "无法读取此页面的内容，因此无法检查密码框。"
             }
         }
     }

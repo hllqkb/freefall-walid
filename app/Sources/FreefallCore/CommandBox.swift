@@ -36,11 +36,11 @@ public enum CommandBox {
     public static func openShortcutProblem(open: Shortcut?, talk: Shortcut, stop: Shortcut?,
                                            systemHeld: Bool, registered: Bool = true) -> String? {
         guard let open else { return nil }
-        let fix = "Pick another in Settings > Shortcuts > Open the command box."
-        if open == talk { return "\(open.display) is your talk shortcut, so it cannot also open the command box. \(fix)" }
-        if open == stop { return "\(open.display) is your stop shortcut, so it cannot also open the command box. \(fix)" }
-        if systemHeld { return "\(open.display) switches the keyboard input source on this Mac. \(fix)" }
-        if !registered { return "\(open.display) is already used by another app. \(fix)" }
+        let fix = "请在“设置”>“快捷键”>“打开命令框”中选择其他快捷键。"
+        if open == talk { return "\(open.display) 已用于说话，无法同时打开命令框。\(fix)" }
+        if open == stop { return "\(open.display) 已用于停止操作，无法同时打开命令框。\(fix)" }
+        if systemHeld { return "\(open.display) 在这台 Mac 上用于切换输入法。\(fix)" }
+        if !registered { return "\(open.display) 已被其他 App 占用。\(fix)" }
         return nil
     }
 
