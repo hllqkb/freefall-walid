@@ -33,12 +33,25 @@ def find_binary() -> str | None:
     return str(_FALLBACK_BIN) if _FALLBACK_BIN.exists() else None
 
 
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+
+def split_effort(model: str) -> tuple[str, str | None]:
+    """`claude-opus-5-5@high` -> (`claude-opus-5-5`, `high`); no suffix -> (model, None)."""
+    base, sep, effort = model.rpartition("@")
+    if sep and base and effort in EFFORTS:
+        return base, effort
+    return model, None
+
+
 def build_argv(binary: str, model: str, system: str) -> list[str]:
+    model, effort = split_effort(model)
     return [
         binary,
         "-p",
         "--model",
         model,
+        *(["--effort", effort] if effort else []),
         "--input-format",
         "stream-json",
         "--output-format",

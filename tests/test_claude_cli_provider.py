@@ -162,3 +162,11 @@ def test_exit_without_result_is_a_failure(tmp_path, monkeypatch):
     binary = _stub(tmp_path, monkeypatch, stderr="boom", code=3)
     with pytest.raises(ProviderError, match="exited with code 3"):
         _collect(ClaudeCLIProvider("m", binary), [Message("user", "x")])
+
+
+def test_effort_suffix_becomes_the_effort_flag():
+    argv = build_argv("/bin/claude", "claude-opus-5-5@high", "SYS")
+    assert argv[argv.index("--model") + 1] == "claude-opus-5-5"
+    assert argv[argv.index("--effort") + 1] == "high"
+    assert "--effort" not in build_argv("/bin/claude", "claude-opus-5-5", "SYS")
+    assert "--effort" not in build_argv("/bin/claude", "claude-opus-5-5@fast", "SYS")
