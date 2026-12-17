@@ -170,3 +170,9 @@ def test_effort_suffix_becomes_the_effort_flag():
     assert argv[argv.index("--effort") + 1] == "high"
     assert "--effort" not in build_argv("/bin/claude", "claude-opus-5-5", "SYS")
     assert "--effort" not in build_argv("/bin/claude", "claude-opus-5-5@fast", "SYS")
+
+
+@pytest.fixture(autouse=True)
+def _home_in_tmp(tmp_path, monkeypatch):
+    # a refused request is logged under ~/Library/Logs; keep tests out of the real one
+    monkeypatch.setenv("HOME", str(tmp_path))

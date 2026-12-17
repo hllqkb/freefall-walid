@@ -175,6 +175,7 @@ class ClaudeCLIProvider:
                     proc.kill()  # slow to exit after its answer (or the brain stopped reading)
                     await proc.wait()
         if result_error is not None:
+            _log_refused(result_error, system, stdin_line)
             raise ProviderError(f"Claude CLI error: {result_error}")
         # Once the result line arrived the reply is complete: an exit code from
         # our own kill of a slow-to-exit CLI is not a failure.
@@ -182,6 +183,21 @@ class ClaudeCLIProvider:
             err = (await proc.stderr.read()).decode("utf-8", "replace").strip()
             raise ProviderError(f"Claude CLI exited with code {proc.returncode}: {err[:300]}")
         self.timing.mark_done()
+
+
+def _log_refused(error: str, system: str, stdin_line: bytes) -> None:
+    """Local only: keep the text of a request the API refused (images left out),
+    so a false positive can be traced to the screen text that caused it."""
+    try:
+        content = json.loads(stdin_line)["message"]["content"]
+        text = [b["text"] for b in content if b.get("type") == "text"]
+        path = Path.home() / "Library" / "Logs" / "Freefall" / "claude-cli-refused.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"error": error, "system_chars": len(system), "text": text}, ensure_ascii=False) + "\n")
+    except Exception:  # noqa: BLE001 - logging must never break the turn
+        pass
 
 
 def create(model: str, config) -> ClaudeCLIProvider:
