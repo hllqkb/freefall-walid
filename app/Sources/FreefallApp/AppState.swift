@@ -1392,7 +1392,7 @@ final class AppState: ObservableObject {
         mic.stop()
         endAudioCapture()
         listening = false
-        session?.endAudio()
+        session?.endAudio(ignoringModifierRelease: companion.talk.eventFlagsMask)
         overlay.model.set(state: .thinking)
     }
 
