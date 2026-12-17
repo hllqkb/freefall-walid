@@ -156,7 +156,8 @@ class ClaudeCLIProvider:
         finally:
             if proc.returncode is None:
                 try:
-                    await asyncio.wait_for(proc.wait(), 2)
+                    async with asyncio.timeout(2):
+                        await proc.wait()
                 except asyncio.TimeoutError:
                     proc.kill()  # slow to exit after its answer (or the brain stopped reading)
                     await proc.wait()
