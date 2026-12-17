@@ -208,6 +208,10 @@ class Config:
     max_tokens: int = 600
     frames_per_turn: int = 1
     app_response_timeout_s: float = 1.5
+    # After a turn that acted, step_done may end the task without another
+    # planner turn. False: the planner always gets that turn, so it can write
+    # its answer or summary (a question like "what is on my list" gets one).
+    early_done: bool = True
     coordinate_space: str = "auto"  # how the planner writes X Y: auto (per provider) | pixels | norm1000
 
     # safety
