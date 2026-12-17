@@ -35,7 +35,7 @@ extension OnboardingView {
     /// Who receives data with this provider, from the same rule as the
     /// disclosure (Live off, as it is during setup).
     func dataLine(_ provider: String) -> String {
-        let model = provider == state.provider ? state.model : BrainLaunch.provider(named: provider).defaultModel
+        let model = provider == state.provider ? state.model : ModelChoice.preselectedModel(provider: provider)
         let r = Disclosure.recipients(provider: provider, model: model, liveProvider: nil,
                                       openAIKey: state.keyIsSaved("OPENAI_API_KEY"),
                                       localBaseURL: state.localBaseURL, voiceLocal: state.voiceStaysLocal)
@@ -55,8 +55,43 @@ extension OnboardingView {
     /// speech to text and the safety check still go to that company.
     static let demoLine = "演示模型在本机运行，只展示预设计划和操作位置。要实际执行任务，请选择其他模型。"
 
+    static let firstLookHint = "这次模拟运行无需模型、密钥或权限。Freefall 会把指令转换成滚动操作，"
+        + "并展示结果。屏幕不会滚动，也不会截屏或向本机以外发送任何数据。"
+
+    /// What the first look did, in one line; nil before it ran.
+    var firstLookLine: String? {
+        switch state.firstLookState {
+        case .idle: return nil
+        case .running: return state.brainNote ?? "正在本机启动 Freefall"
+        case .done:
+            let time = state.firstLookMS.map { "（用时 \($0) 毫秒）" } ?? ""
+            return "已完成\(time)：Freefall 无需模型就将“\(AppState.instantDemoText)”转换成了滚动操作。此次为模拟运行，屏幕没有滚动。"
+        case .failed(let why): return why
+        }
+    }
+
+    /// "See it work first", before any choice: the instant dry run (OnboardingFlow.firstLookAllowed).
+    @ViewBuilder var firstLookSection: some View {
+        if state.firstLookAvailable || state.firstLookState != .idle {
+            HStack(spacing: 10) {
+                Button(state.firstLookState == .idle ? "先试试看：“\(AppState.instantDemoText)”"
+                                                     : "再试一次：“\(AppState.instantDemoText)”") {
+                    state.runFirstLook()
+                }
+                .buttonStyle(OBTextButton(accent: true))
+                .disabled(state.firstLook || !state.firstLookAvailable)
+                .obControl("先试试看：\(AppState.instantDemoText)", hint: Self.firstLookHint)
+                if let line = firstLookLine {
+                    Text(line).font(.callout).foregroundStyle(OB.ink2).lineLimit(2)
+                        .obLabel(line)
+                }
+            }
+        }
+    }
+
     @ViewBuilder var agentStep: some View {
         VStack(alignment: .leading, spacing: 16) {
+            firstLookSection
             signedInSection
             manualSection
             if state.provider == "Demo" {
@@ -106,6 +141,13 @@ extension OnboardingView {
                 }
                 .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(OB.line, lineWidth: 1))
+            }
+            if !checkingAccounts, [.signedOut, .apiKeyOnly].contains(state.agentAccounts[.codex]) || state.chatgptSigningIn != .idle {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("本机已安装 Codex，但尚未通过 ChatGPT 登录。登录后即可使用你的 ChatGPT 订阅，无需 API 密钥。")
+                        .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+                    ChatGPTSignInControls(state: state)
+                }
             }
             Text("Freefall 只向工具查询登录状态，不会打开登录文件。")
                 .font(.caption).foregroundStyle(OB.ink2)
@@ -184,7 +226,7 @@ extension OnboardingView {
                                selection: Binding(get: { state.provider }, set: { pick($0) }))
                     if Self.manualProviders.contains(where: { $0.value == state.provider }) {
                         if state.provider == "Local" {
-                            Text("Ollama 在本机运行，无需密钥或云服务。请自行安装 Ollama 并下载一次模型。")
+                            Text(BrainLaunch.localPullHint(model: state.model))
                                 .font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
                         } else if state.provider == "Claude CLI" {
                             Text("使用你已登录的 Claude CLI（claude auth login），无需 API 密钥。截图会经 CLI 发给 Anthropic。")
@@ -193,6 +235,7 @@ extension OnboardingView {
                             keyRow
                         }
                         modelRow
+                        ModelPicksNote(provider: state.provider, model: state.model)
                         Text(dataLine(state.provider)).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink)
                     }
                     if !state.chatgptSignIn.usable, state.chatgptSignIn != .unchecked, state.chatgptSignIn != .missing {

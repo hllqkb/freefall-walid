@@ -35,6 +35,7 @@ struct SettingsView: View {
     @ViewState var pane: Pane? = .general
     @StateObject var mic = MicrophonePermission()
     @StateObject var appNotes = AppNotesModel()
+    @ViewState var reportNote: String?
     @ViewState var noteApp = ""
     @ViewState var noteText = ""
     /// The app whose notes Remove is about to delete (asks first).
@@ -136,7 +137,7 @@ struct SettingsView: View {
             Toggle(isOn: $state.confirmRisky) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("发送、删除、付款或输入密码前询问")
-                    Text("其他操作直接执行。关闭后，Freefall 执行所有操作前都不会询问。").font(T.callout).foregroundStyle(P.ink2)
+                    Text("关闭后，Freefall 仅在退出 App、关闭窗口或标签页前询问。").font(T.callout).foregroundStyle(P.ink2)
                 }
             }
             Stepper(value: $state.countdown, in: 1...10) {
@@ -185,7 +186,7 @@ struct SettingsView: View {
                 HStack {
                     Picker("", selection: Binding(get: { state.provider }, set: { name in
                         state.provider = name
-                        state.model = BrainLaunch.provider(named: name).defaultModel
+                        state.model = ModelChoice.preselectedModel(provider: name)
                         state.brainSettingsChanged()
                     })) {
                         ForEach(BrainLaunch.providers, id: \.name) { Text($0.displayName).tag($0.name) }
@@ -194,6 +195,7 @@ struct SettingsView: View {
                         .onSubmit { state.brainSettingsChanged() }
                 }
             }
+            ModelPicksNote(provider: state.provider, model: state.model)
             ChatGPTPlanRow(state: state)
         }
     }
@@ -283,11 +285,18 @@ struct SettingsView: View {
             memorySection
             appNotesSection
             Section(header: FormHeader("权限")) {
-                permissionRow("屏幕录制", CGPreflightScreenCaptureAccess()) {
+                let granted = state.currentPermissions()
+                permissionRow("屏幕录制", granted.screenRecordingWorks) {
                     PermissionsModel.open("Privacy_ScreenCapture")
                 }
-                permissionRow("辅助功能", AXIsProcessTrusted()) {
+                permissionRow(ControlPermission.name(), granted.accessibility) {
                     PermissionsModel.open("Privacy_Accessibility")
+                }
+                if let note = ControlPermission.note() {
+                    Text(note).font(T.callout).foregroundStyle(P.ink2)
+                }
+                if let stale = InputReadiness.staleGrantNote(granted) {
+                    Text(stale).font(T.callout).foregroundStyle(P.ink2)
                 }
                 permissionRow("麦克风", mic.status == .authorized,
                               button: mic.status == .notDetermined ? "允许" : "打开") {
@@ -375,6 +384,11 @@ struct SettingsView: View {
                         Text("在本机处理语音")
                         Text("这台 Mac 上的 Whisper 服务（\(BrainLaunch.Voice.localURL)）会将语音转成文字，语音不会发送到云端。请求文字仍会发送给所选模型。启用后，实时模式将关闭，因为实时模式需要向模型传输语音。首次设置请参阅 README 的“Voice that stays on your Mac”一节。")
                             .font(T.callout).foregroundStyle(P.ink2)
+                        if let m = LocalSpeechModel.named(state.speechModel) {
+                            // The model wins over this switch, so off here does not mean Live can start.
+                            Text("下方的“语音识别”已选用 \(m.name)。只要使用这个模型，即使关闭此开关，实时模式也会保持关闭。")
+                                .font(T.callout).foregroundStyle(P.ink2)
+                        }
                     }
                 }
                 Picker("语言", selection: Binding(get: { state.voiceLanguage }, set: { code in
@@ -556,6 +570,13 @@ struct SettingsView: View {
                         Text("版本 \(Freefall.version)。开源，支持多种模型。").font(T.callout).foregroundStyle(P.ink2)
                     }
                 }
+            }
+            Section(header: FormHeader("遇到问题？")) {
+                HStack {
+                    Button("复制诊断报告") { reportNote = state.pasteboard.write(state.diagnosticReport()) ? "已复制" : "无法复制" }
+                    if let reportNote { Text(reportNote).font(T.caption).foregroundStyle(P.ink2) }
+                }
+                Text(DiagnosticReport.contents).font(T.callout).foregroundStyle(P.ink2)
             }
         }
     }

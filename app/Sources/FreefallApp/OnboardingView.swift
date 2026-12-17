@@ -334,6 +334,9 @@ struct OnboardingView: View {
                     RoundedRectangle(cornerRadius: 2).fill(OB.action).frame(width: 4).padding(.vertical, 14)
                         .accessibilityHidden(true)
                 }
+            Text(Disclosure.onDeviceSpeech)
+                .font(.callout).foregroundStyle(OB.ink2)
+                .fixedSize(horizontal: false, vertical: true)
             if let new = state.disclosureNewLine {
                 Label(new, systemImage: "exclamationmark.circle.fill")
                     .font(.system(.body, weight: .semibold)).foregroundStyle(OB.ink)
@@ -385,7 +388,7 @@ struct OnboardingView: View {
     }
 
     static let permissionInfo = [
-        PermissionInfo(icon: "hand.tap.fill", name: "辅助功能",
+        PermissionInfo(icon: "hand.tap.fill", name: ControlPermission.name(),
                        why: "代你点按按钮和输入文字。一旦你移动鼠标，就会立即停止。", pane: "Privacy_Accessibility"),
         PermissionInfo(icon: "rectangle.dashed.badge.record", name: "屏幕录制",
                        why: "查看屏幕内容，以便找到要点按的位置。", pane: "Privacy_ScreenCapture"),
@@ -439,6 +442,9 @@ struct OnboardingView: View {
                 Text(p.name).font(.system(.title3, weight: .semibold)).foregroundStyle(OB.ink)
                 Text(p.why).font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
                 if isMic, let note = micNote { Text(note).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink) }
+                if i == 0, let note = ControlPermission.note() {
+                    Text(note).font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 8)

@@ -269,6 +269,9 @@ struct PopoverView: View {
                 if !state.answerIsProblem {  // an error is for reading, never for typing into an app
                     Button("插入") { state.insertAnswer() }.buttonStyle(SecondaryButton())
                         .help("通过安全检查后，按当前模式将回答输入之前所在的输入框。")
+                } else {
+                    Button("复制诊断报告") { state.copyReport() }.buttonStyle(SecondaryButton())
+                        .help(DiagnosticReport.contents)
                 }
                 Spacer()
                 if let note = state.answerNote { Text(note).font(T.caption).foregroundStyle(P.ink2) }
